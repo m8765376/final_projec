@@ -1,0 +1,203 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// المدرسة - School (Tenant)
+model School {
+  id          String   @id @default(uuid())
+  name        String
+  nameAr      String?  @map("name_ar")
+  code        String   @unique
+  logo        String?
+  address     String?
+  phone       String?
+  email       String?
+  website     String?
+  primaryColor String? @default("#1a56db") @map("primary_color")
+  secondaryColor String? @default("#7e3af2") @map("secondary_color")
+  settings    String?  @default("{}") // JSON string for custom settings
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users       User[]
+  students    Student[]
+  classes     Class[]
+  subjects    Subject[]
+  grades      Grade[]
+  attendance  Attendance[]
+  announcements Announcement[]
+  academicYears AcademicYear[]
+
+  @@map("schools")
+}
+
+// المستخدم - User
+model User {
+  id        String   @id @default(uuid())
+  schoolId  String?  @map("school_id")
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("TEACHER") // SUPER_ADMIN, SCHOOL_ADMIN, TEACHER, STUDENT
+  phone     String?
+  avatar    String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school    School?  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacherClasses Class[] @relation("ClassTeacher")
+  teacherSubjects Subject[] @relation("SubjectTeacher")
+
+  @@map("users")
+}
+
+// الطالب - Student
+model Student {
+  id            String   @id @default(uuid())
+  schoolId      String   @map("school_id")
+  studentNumber String   @map("student_number")
+  name          String
+  nameAr        String?  @map("name_ar")
+  email         String?
+  phone         String?
+  dateOfBirth   DateTime? @map("date_of_birth")
+  gender        String?
+  guardianName  String?  @map("guardian_name")
+  guardianPhone String?  @map("guardian_phone")
+  guardianEmail String?  @map("guardian_email")
+  address       String?
+  classId       String?  @map("class_id")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class      Class?      @relation(fields: [classId], references: [id])
+  grades     Grade[]
+  attendance Attendance[]
+
+  @@unique([schoolId, studentNumber])
+  @@map("students")
+}
+
+// الفصل - Class
+model Class {
+  id           String   @id @default(uuid())
+  schoolId     String   @map("school_id")
+  name         String
+  grade        String   // e.g., "Grade 1", "الصف الأول"
+  section      String?  // e.g., "A", "أ"
+  teacherId    String?  @map("teacher_id")
+  academicYear String?  @map("academic_year")
+  capacity     Int?     @default(30)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher  User?     @relation("ClassTeacher", fields: [teacherId], references: [id])
+  students Student[]
+  subjects Subject[]
+
+  @@map("classes")
+}
+
+// المادة - Subject
+model Subject {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  name      String
+  nameAr    String?  @map("name_ar")
+  code      String?
+  classId   String?  @map("class_id")
+  teacherId String?  @map("teacher_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class   Class?  @relation(fields: [classId], references: [id])
+  teacher User?   @relation("SubjectTeacher", fields: [teacherId], references: [id])
+  grades  Grade[]
+
+  @@map("subjects")
+}
+
+// الدرجات - Grade
+model Grade {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  studentId String   @map("student_id")
+  subjectId String   @map("subject_id")
+  score     Float
+  maxScore  Float    @default(100) @map("max_score")
+  examType  String   @map("exam_type") // MIDTERM, FINAL, QUIZ, HOMEWORK, etc.
+  semester  String?
+  notes     String?
+  date      DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@map("grades")
+}
+
+// الحضور - Attendance
+model Attendance {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  studentId String   @map("student_id")
+  date      DateTime
+  status    String   @default("PRESENT") // PRESENT, ABSENT, LATE, EXCUSED
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date])
+  @@map("attendance")
+}
+
+// الإعلانات - Announcements
+model Announcement {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  title     String
+  content   String
+  priority  String   @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("announcements")
+}
+
+// العام الدراسي - Academic Year
+model AcademicYear {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  name      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  isCurrent Boolean  @default(false) @map("is_current")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("academic_years")
+}
